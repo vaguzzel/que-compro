@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { rulesFor, matches, normalize, stats, parseContent, parsePpum } from "../scripts/precios/normalize.mjs";
 import { parseTottusApi } from "../scripts/precios/stores/tottus.mjs";
 import { parseJumboHtml } from "../scripts/precios/stores/jumbo.mjs";
+import { observationsCsv, storesCsv, OBS_COLUMNS } from "../scripts/precios/history.mjs";
 
 const require = createRequire(import.meta.url);
 for (const f of readdirSync(new URL("../data/products", import.meta.url)).filter((f) => f.endsWith(".js")).sort()) require("../data/products/" + f);
@@ -82,6 +83,32 @@ test("adaptadores: Tottus (API) y Jumbo (HTML)", () => {
   assert.equal(jumbo[0].brand, "Cuisine & Co");
   assert.deepEqual(jumbo[0].ppum, { text: "$890 x un" });
   assert.equal(jumbo[0].url, "https://www.jumbo.cl/croissant-un-1997881/p");
+});
+
+test("Jumbo: la tarjeta duplicada se junta en un solo producto con su precio normal", () => {
+  const card = (crossed) => (crossed ? '<span class="line-through">$<!-- -->2.190</span>' : "") +
+    '<a data-gtm-product-click="{&quot;name&quot;:&quot;Servilleta Elite Cóctel 200 un.&quot;,&quot;price&quot;:1550,&quot;brand&quot;:&quot;Elite&quot;}">';
+  const html = card(false) + card(true) +
+    '"@type":"ListItem","position":1,"url":"https://www.jumbo.cl/servilleta-elite-c-2086277/p","name":"Servilleta Elite Cóctel 200 un."';
+  const items = parseJumboHtml(html);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].price, 1550);
+  assert.equal(items[0].listPrice, 2190);
+  assert.equal(items[0].url, "https://www.jumbo.cl/servilleta-elite-c-2086277/p");
+});
+
+test("historial crudo: una fila por observación, con comillas donde hace falta", () => {
+  const obs = {
+    servilletas: [{ store: "Tottus", name: 'Servilleta "Mesa", 200 un', url: "https://t/1", price: 2490, list: 3290, shelf: 2490, shelfList: 3290 }],
+    carbon: [{ store: "Jumbo", name: "Carbón 2.5 kg", url: "https://j/2", price: 3990, list: 3990, shelf: 3990, shelfList: 3990 }]
+  };
+  const lines = observationsCsv("2026-12-22", obs, { servilletas: { unit: "paquete" }, carbon: { unit: "bolsa de 2,5 kg" } }).trim().split("\n");
+  assert.equal(lines[0], OBS_COLUMNS.join(","));
+  assert.equal(lines.length, 3);
+  assert.equal(lines[1], '2026-12-22,servilletas,paquete,Tottus,"Servilleta ""Mesa"", 200 un",https://t/1,2490,3290,1,2490,3290');
+  assert.equal(lines[2], '2026-12-22,carbon,"bolsa de 2,5 kg",Jumbo,Carbón 2.5 kg,https://j/2,3990,3990,0,3990,3990');
+  const st = storesCsv("2026-12-22", { Lider: { ok: 0, fail: 214, blocked: true } }).trim().split("\n");
+  assert.equal(st[1], "2026-12-22,Lider,0,214,1");
 });
 
 test("index.html carga todos los archivos del catálogo y los escenarios", () => {

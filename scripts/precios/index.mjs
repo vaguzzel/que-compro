@@ -1,13 +1,14 @@
 // Actualiza los precios del catálogo con lo que publican los supermercados.
-//   node scripts/precios/index.mjs            → escribe data/prices.js y data/prices-report.md
+//   node scripts/precios/index.mjs            → escribe data/prices.js, data/prices-report.md y data/history/
 //   node scripts/precios/index.mjs --dry      → solo muestra el resumen (no escribe)
 //   node scripts/precios/index.mjs --only=croissant,entrana
-import { readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allStores } from "./stores/index.mjs";
 import { rulesFor, matches, normalize, stats } from "./normalize.mjs";
+import { observationsCsv, storesCsv } from "./history.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, "").split("="); return [k, v ?? true]; }));
@@ -41,7 +42,7 @@ async function runStore(store) {
       const hits = cache.get(r.q).filter((it) => matches(it, r)).slice(0, PER_STORE);
       for (const it of hits) {
         const n = normalize(it, r);
-        if (n) obs[id].push({ store: store.name, name: it.name, url: it.url, ...n });
+        if (n) obs[id].push({ store: store.name, name: it.name, url: it.url, ...n, shelf: it.price, shelfList: Math.max(it.listPrice || 0, it.price) });
       }
     } catch (e) {
       consecutiveErrors++;
@@ -127,5 +128,9 @@ if (args.dry) {
 } else {
   writeFileSync(join(ROOT, "data", "prices.js"), js);
   writeFileSync(join(ROOT, "data", "prices-report.md"), md);
-  console.log("\nEscritos data/prices.js y data/prices-report.md");
+  const historyDir = join(ROOT, "data", "history");
+  mkdirSync(historyDir, { recursive: true });
+  writeFileSync(join(historyDir, `${today}.csv`), observationsCsv(today, obs, QC.PRODUCTS));
+  writeFileSync(join(historyDir, `${today}-supers.csv`), storesCsv(today, storeStats));
+  console.log(`\nEscritos data/prices.js, data/prices-report.md y data/history/${today}.csv`);
 }

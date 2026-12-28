@@ -42,6 +42,8 @@ Las respuestas se guardan en `localStorage`, así que no se pierden al recargar.
 
 Para revisar que los precios tengan sentido, abre `data/prices-report.md`: por cada producto lista qué ítems calzaron en cada súper, con precio y link.
 
+Cada corrida en `main` también guarda el **historial crudo** en `data/history/`: `AAAA-MM-DD.csv` trae una fila por cada ítem que calzó (súper, nombre, URL, precio y precio normal en la unidad del catálogo, si está en oferta y el precio de góndola), y `AAAA-MM-DD-supers.csv` cuántas búsquedas resultaron en cada súper. A diferencia del reporte, que muestra solo 12 ítems por producto, el historial no se corta, así que sirve para analizar ofertas y alzas semana a semana.
+
 ```sh
 node scripts/precios/index.mjs --dry                 # necesita acceso a los sitios
 node scripts/precios/index.mjs --only=croissant,entrana

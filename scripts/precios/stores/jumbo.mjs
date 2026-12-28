@@ -32,7 +32,17 @@ export function parseJumboHtml(html) {
   // URLs desde el JSON-LD (mismo orden)
   const ld = [...html.matchAll(/"@type":"ListItem","position":\d+,"url":"([^"]+)","name":"([^"]+)"/g)];
   items.forEach((it) => { const hit = ld.find((l) => decode(l[2]) === it.name); if (hit) it.url = hit[1]; });
-  return items;
+  // Cada tarjeta trae data-gtm-product-click dos veces: se junta en un solo producto,
+  // con el precio normal y el precio por unidad que haya visto cualquiera de las dos.
+  const unique = new Map();
+  for (const it of items) {
+    const key = (it.url || it.name) + "|" + it.price;
+    const prev = unique.get(key);
+    if (!prev) { unique.set(key, it); continue; }
+    prev.listPrice = Math.max(prev.listPrice, it.listPrice);
+    prev.ppum = prev.ppum || it.ppum;
+  }
+  return [...unique.values()];
 }
 
 export function jumbo() {
